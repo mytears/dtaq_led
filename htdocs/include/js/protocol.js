@@ -6,6 +6,7 @@
     if (parts[0] !== 'MSG' || parts.some(part => /[\x00-\x1f]/.test(part))) return null;
     if (parts.length === 3 && parts[1] === 'AI') {
       const value = parts[2].trim();
+      if (value === 'BACK') return { type: 'ai-back' };
       if (!/^https?:\/\//i.test(value)) return null;
       try {
         const url = new URL(value);

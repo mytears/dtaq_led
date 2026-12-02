@@ -14,6 +14,7 @@
   let displayedGroup, currentGroup, pendingGroup, preloadedGroup, resumeMedia;
   let playlist = [], mediaIndex = -1, failedGroups = new Set();
   let welcomeList = [], activeWelcome;
+  let aiSessionSeq = 0, activeAiSession = 0;
   const status = value => { if ($('debug-status')) $('debug-status').textContent = value; };
   const displayValue = value => value == null || /^[\s—–-]*$/.test(value) ? '' : String(value);
   const text = (id, value) => { const element = $(id); if (element) element.textContent = displayValue(value); };
@@ -69,9 +70,44 @@
     discardGroup(pending);
     discardGroup(preloaded);
   }
+  function resetAiFrame() {
+    const frame = $('ai-frame');
+    if (!frame) return null;
+    const fresh = frame.cloneNode(false);
+    fresh.removeAttribute('src');
+    frame.replaceWith(fresh);
+    return fresh;
+  }
+  function openAiUrl(url) {
+    if (screen !== 'ai' || !activeAiSession) {
+      const session = ++aiSessionSeq;
+      activeAiSession = session;
+      resetAiFrame();
+      history.pushState({ ai: 'guard', session }, '');
+      history.pushState({ ai: 'active', session }, '');
+    }
+    showStaticScreen('ai', () => { $('ai-frame').src = url; });
+    status(`AI 웹 화면 표시 · ${url}`);
+  }
+  function goAiBack() {
+    if (screen !== 'ai' || !activeAiSession) {
+      status('현재 표시 중인 AI 웹 화면이 없습니다.');
+      return false;
+    }
+    if (history.state?.ai === 'guard' && history.state.session === activeAiSession) {
+      status('AI 웹 화면의 첫 페이지입니다.');
+      return true;
+    }
+    status('AI 웹 화면 뒤로가기');
+    history.back();
+    return true;
+  }
   function show(next, layer, group, duration = fadeDuration) {
     retireCurrentMedia();
-    if (next !== 'ai' && $('ai-frame').hasAttribute('src')) $('ai-frame').removeAttribute('src');
+    if (next !== 'ai' && (activeAiSession || $('ai-frame')?.hasAttribute('src'))) {
+      activeAiSession = 0;
+      resetAiFrame();
+    }
     cancelAnimationFrame(detailScrollFrame);
     activeLayer = layer;
     currentGroup = group;
@@ -628,7 +664,7 @@
   async function SetRevMsg(message) {
     const command = protocol.normalize(message);
     if (!command) {
-      status('지원하지 않는 LED 신호입니다. AI 명령은 MSG|AI|http(s)://웹주소 형식으로 입력해주세요.');
+      status('지원하지 않는 LED 신호입니다. AI 명령은 MSG|AI|http(s)://웹주소 또는 MSG|AI|BACK 형식으로 입력해주세요.');
       console.log('[DTaQ LED] 지원하지 않는 LED 신호:', message);
       return false;
     }
@@ -642,8 +678,9 @@
       if (type === 'rolling') {
         syncStandby();
       } else if (type === 'ai') {
-        showStaticScreen('ai', () => { $('ai-frame').src = command.url; });
-        status(`AI 웹 화면 표시 · ${command.url}`);
+        openAiUrl(command.url);
+      } else if (type === 'ai-back') {
+        return goAiBack();
       } else if (!id) {
         showStaticScreen(search);
         status('dtaq에서 검색한 정보를 LED로 전송해주세요.');
@@ -679,6 +716,7 @@
     $('employee-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|EMP|' + $('debug-employee').value.trim()); });
     $('weapon-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|WEP|' + $('debug-weapon').value.trim()); });
     $('ai-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|AI|' + $('debug-ai').value.trim()); });
+    $('debug-ai-back')?.addEventListener('click', () => window.SetRevMsg('MSG|AI|BACK'));
     $('debug-rolling').addEventListener('click', () => window.SetRevMsg('MSG|ROLLING'));
     $('debug-collapse').addEventListener('click', () => { const collapsed = !$('debug-body').hidden; $('debug-body').hidden = collapsed; $('debug-collapse').textContent = collapsed ? '펼치기' : '접기'; $('debug-collapse').setAttribute('aria-expanded', String(!collapsed)); });
     $('debug-fullscreen').addEventListener('click', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (error) { report(error); } });
@@ -728,6 +766,13 @@
   window.chrome?.webview?.addEventListener('message', ({ data }) => {
     // The player bridge already forwards the value of each udp-receive object.
     if (typeof data === 'string') window.SetRevMsg(data);
+  });
+  window.addEventListener('popstate', event => {
+    if (screen === 'ai' && activeAiSession &&
+        event.state?.ai === 'guard' && event.state.session === activeAiSession) {
+      status('AI 웹 화면의 첫 페이지입니다.');
+      history.forward();
+    }
   });
   window.addEventListener('pagehide', () => {
     clearTimeout(scheduleTimer);
