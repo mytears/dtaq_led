@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const protocol = window.LedProtocol;
-  const labels = { rolling: '홍보 미디어 롤링', welcome: '웰컴', 'employee-search': '직원 검색 대기', employee: '직원 정보', 'weapon-search': '주요 사업 검색 대기', weapon: '무기 / 사업 정보' };
+  const labels = { rolling: '홍보 미디어 롤링', welcome: '웰컴', ai: 'AI 웹 화면', 'employee-search': '직원 검색 대기', employee: '직원 정보', 'weapon-search': '주요 사업 검색 대기', weapon: '무기 / 사업 정보' };
   const fadeDuration = 250;
   const welcomePreparationMs = 250;
   const startupBufferSeconds = 0.5;
@@ -71,6 +71,7 @@
   }
   function show(next, layer, group, duration = fadeDuration) {
     retireCurrentMedia();
+    if (next !== 'ai' && $('ai-frame').hasAttribute('src')) $('ai-frame').removeAttribute('src');
     cancelAnimationFrame(detailScrollFrame);
     activeLayer = layer;
     currentGroup = group;
@@ -626,7 +627,11 @@
   }
   async function SetRevMsg(message) {
     const command = protocol.normalize(message);
-    if (!command) { console.log('[DTaQ LED] 지원하지 않는 LED 신호:', message); return false; }
+    if (!command) {
+      status('지원하지 않는 LED 신호입니다. AI 명령은 MSG|AI|http(s)://웹주소 형식으로 입력해주세요.');
+      console.log('[DTaQ LED] 지원하지 않는 LED 신호:', message);
+      return false;
+    }
     const token = ++revision;
     await ready;
     if (token !== revision) return false;
@@ -636,6 +641,9 @@
       text('debug-connection', message);
       if (type === 'rolling') {
         syncStandby();
+      } else if (type === 'ai') {
+        showStaticScreen('ai', () => { $('ai-frame').src = command.url; });
+        status(`AI 웹 화면 표시 · ${command.url}`);
       } else if (!id) {
         showStaticScreen(search);
         status('dtaq에서 검색한 정보를 LED로 전송해주세요.');
@@ -670,6 +678,7 @@
     if (!$('debug-panel')) return;
     $('employee-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|EMP|' + $('debug-employee').value.trim()); });
     $('weapon-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|WEP|' + $('debug-weapon').value.trim()); });
+    $('ai-form').addEventListener('submit', event => { event.preventDefault(); window.SetRevMsg('MSG|AI|' + $('debug-ai').value.trim()); });
     $('debug-rolling').addEventListener('click', () => window.SetRevMsg('MSG|ROLLING'));
     $('debug-collapse').addEventListener('click', () => { const collapsed = !$('debug-body').hidden; $('debug-body').hidden = collapsed; $('debug-collapse').textContent = collapsed ? '펼치기' : '접기'; $('debug-collapse').setAttribute('aria-expanded', String(!collapsed)); });
     $('debug-fullscreen').addEventListener('click', async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (error) { report(error); } });
