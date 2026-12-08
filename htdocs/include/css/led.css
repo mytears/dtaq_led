@@ -2,6 +2,8 @@
 @font-face{font-family:scdream;src:url('fonts/SCDream5.otf') format('opentype');font-weight:500;font-display:swap}
 @font-face{font-family:scdream;src:url('fonts/SCDream6.otf') format('opentype');font-weight:600 900;font-display:swap}
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{background:#000;color:#393939;font-family:scdream,sans-serif;-webkit-font-smoothing:antialiased}h1,h2,p,ol{margin:0;padding:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #77abff;outline-offset:3px}[hidden]{display:none!important}
+/* Show the normal cursor only while the AI web screen is active. */
+html:not(:has(#screen-ai.is-active)),html:not(:has(#screen-ai.is-active)) *,html:not(:has(#screen-ai.is-active)) *::before,html:not(:has(#screen-ai.is-active)) *::after{cursor:none!important}
 /* All coordinates below use the original 3200 × 1200 LED artboard. */
 .screen{position:fixed;inset:0;overflow:hidden;background:#000}.screen.is-active{z-index:1}
 #ai-frame{position:absolute;left:800px;top:0;display:block;width:1600px;height:1200px;border:0;background:#fff}
